@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '17.0.13'
+  NODE_VERSION: '20.18.1'
+
+jobs:
+  back:
+    name: Back - build et tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Build et tests (JUnit 5 + JaCoCo)
+        working-directory: back
+        run: ./gradlew build jacocoTestReport
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: back-reports
+          path: |
+            back/build/reports/tests/test
+            back/build/reports/jacoco
+            back/build/test-results/test
+
+  front:
+    name: Front - build et tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Installer les dépendances
+        working-directory: front
+        run: npm ci
+
+      - name: Build
+        working-directory: front
+        run: npx ng build --optimization
+
+      - name: Tests (Karma/Jasmine) avec couverture
+        working-directory: front
+        run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessNoSandbox
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: front-coverage
+          path: front/coverage
+
+  sonar:
+    name: Analyse SonarQube Cloud
+    runs-on: ubuntu-latest
+    needs: [back, front]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: front-coverage
+          path: front/coverage
+
+      - name: Analyse Sonar (back + front)
+        working-directory: back
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          ./gradlew build jacocoTestReport sonar
+          -Dsonar.projectBaseDir=..
+          -Dsonar.sources=back/src/main,front/src
+          -Dsonar.tests=back/src/test,front/src
+          -Dsonar.test.inclusions=back/src/test/**,front/src/**/*.spec.ts
+          -Dsonar.exclusions=front/src/**/*.spec.ts,**/node_modules/**
+          -Dsonar.java.binaries=back/build/classes
+          -Dsonar.coverage.jacoco.xmlReportPaths=back/build/reports/jacoco/test/jacocoTestReport.xml
+          -Dsonar.javascript.lcov.reportPaths=front/coverage/microcrm/lcov.info
