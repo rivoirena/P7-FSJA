@@ -17,6 +17,8 @@ env:
   JAVA_VERSION: '17.0.13'
   SONAR_JAVA_VERSION: '21.0.13'
   NODE_VERSION: '20.18.1'
+  SONAR_ORGANIZATION: rivoirena
+  SONAR_PROJECT_KEY: rivoirena_P7-FSJA
 
 jobs:
   back:
@@ -100,6 +102,9 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
           ./gradlew build jacocoTestReport sonar
+          -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
+          -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
+          -Dsonar.host.url=https://sonarcloud.io
           -Dsonar.projectBaseDir=..
           -Dsonar.sources=back/src/main,front/src
           -Dsonar.tests=back/src/test,front/src
