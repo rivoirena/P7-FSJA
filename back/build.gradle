@@ -43,8 +43,16 @@ jacocoTestReport {
 
 sonar {
 	properties {
-		property 'sonar.projectKey', '<VOTRE_PROJECT_KEY>'
-		property 'sonar.organization', '<VOTRE_ORGANISATION>'
-		property 'sonar.host.url', 'https://sonarcloud.io'
+		property "sonar.organization", "rivoirena"
+		property "sonar.projectKey", "rivoirena_P7-FSJA"
+		property "sonar.host.url", "https://sonarcloud.io"
+
+		property "sonar.sources", "src/main,../front/src"
+		property "sonar.tests", "src/test,../front/src"
+		property "sonar.test.inclusions", "src/test/**,../front/src/**/*.spec.ts"
+		property "sonar.exclusions", "../front/src/**/*.spec.ts,**/node_modules/**"
+
+		property "sonar.coverage.jacoco.xmlReportPaths", "build/reports/jacoco/test/jacocoTestReport.xml"
+		property "sonar.javascript.lcov.reportPaths", "../front/coverage/microcrm/lcov.info"
 	}
 }

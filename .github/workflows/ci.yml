@@ -100,16 +100,4 @@ jobs:
         working-directory: back
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: >
-          ./gradlew build jacocoTestReport sonar
-          -Dsonar.organization=${{ env.SONAR_ORGANIZATION }}
-          -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
-          -Dsonar.host.url=https://sonarcloud.io
-          -Dsonar.projectBaseDir=..
-          -Dsonar.sources=back/src/main,front/src
-          -Dsonar.tests=back/src/test,front/src
-          -Dsonar.test.inclusions=back/src/test/**,front/src/**/*.spec.ts
-          -Dsonar.exclusions=front/src/**/*.spec.ts,**/node_modules/**
-          -Dsonar.java.binaries=back/build/classes
-          -Dsonar.coverage.jacoco.xmlReportPaths=back/build/reports/jacoco/test/jacocoTestReport.xml
-          -Dsonar.javascript.lcov.reportPaths=front/coverage/microcrm/lcov.info
+        run: ./gradlew build jacocoTestReport sonar
