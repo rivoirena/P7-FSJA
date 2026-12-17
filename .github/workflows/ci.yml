@@ -15,6 +15,7 @@ concurrency:
 
 env:
   JAVA_VERSION: '17.0.13'
+  SONAR_JAVA_VERSION: '21.0.13.1+2'
   NODE_VERSION: '20.18.1'
 
 jobs:
@@ -85,7 +86,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: ${{ env.SONAR_JAVA_VERSION }}
           cache: gradle
 
       - uses: actions/download-artifact@v4
