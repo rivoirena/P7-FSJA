@@ -45,6 +45,7 @@ jobs:
             back/build/reports/tests/test
             back/build/reports/jacoco
             back/build/test-results/test
+            back/build/classes
 
   front:
     name: Front - build et tests
@@ -85,11 +86,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: ${{ env.SONAR_JAVA_VERSION }}
-          cache: gradle
+          name: back-reports
+          path: back/build
 
       - uses: actions/download-artifact@v4
         with:
@@ -97,7 +97,6 @@ jobs:
           path: front/coverage
 
       - name: Analyse Sonar (back + front)
-        working-directory: back
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: ./gradlew build jacocoTestReport sonar
