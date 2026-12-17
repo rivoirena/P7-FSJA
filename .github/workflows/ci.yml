@@ -15,7 +15,7 @@ concurrency:
 
 env:
   JAVA_VERSION: '17.0.13'
-  SONAR_JAVA_VERSION: '21.0.13.1+2'
+  SONAR_JAVA_VERSION: '21.0.13'
   NODE_VERSION: '20.18.1'
 
 jobs:
