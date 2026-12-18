@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '17.0.13'
+  SONAR_JAVA_VERSION: '21.0.13'
+  NODE_VERSION: '20.18.1'
+  SONAR_ORGANIZATION: rivoirena
+  SONAR_PROJECT_KEY: rivoirena_P7-FSJA
+
+jobs:
+  back:
+    name: Back - build et tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Build et tests (JUnit 5 + JaCoCo)
+        working-directory: back
+        run: ./gradlew build jacocoTestReport
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: back-reports
+          path: |
+            back/build/reports/tests/test
+            back/build/reports/jacoco
+            back/build/test-results/test
+            back/build/classes
+
+  front:
+    name: Front - build et tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Installer les dépendances
+        working-directory: front
+        run: npm ci
+
+      - name: Build
+        working-directory: front
+        run: npx ng build --optimization
+
+      - name: Tests (Karma/Jasmine) avec couverture
+        working-directory: front
+        run: npx ng test --watch=false --code-coverage --browsers=ChromeHeadlessNoSandbox
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: front-coverage
+          path: front/coverage
+
+  sonar:
+    name: Analyse SonarQube Cloud
+    runs-on: ubuntu-latest
+    needs: [back, front]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: back-reports
+          path: back/build
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: front-coverage
+          path: front/coverage
+
+      - name: Analyse Sonar (back + front)
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
