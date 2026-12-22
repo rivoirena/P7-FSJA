@@ -109,8 +109,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build et démarrage (Docker Compose)
-        run: docker compose up -d --build --wait --wait-timeout 180
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build des images (avec cache)
+        uses: docker/bake-action@v6
+        with:
+          files: docker-compose.yml
+          load: true
+          set: |
+            *.cache-from=type=gha
+            *.cache-to=type=gha,mode=max
+
+      - name: Démarrage (Docker Compose)
+        run: docker compose up -d --no-build --wait --wait-timeout 180
 
       - name: Smoke test back
         run: curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
