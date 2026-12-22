@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: '17.0.21+9'
+  NODE_VERSION: '26.15.1'
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  version:
+    name: Calcul de version (semantic-release)
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      published: ${{ steps.semrel.outputs.new_release_published }}
+      version: ${{ steps.semrel.outputs.new_release_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: semantic-release
+        id: semrel
+        uses: cycjimmy/semantic-release-action@v4
+        with:
+          extra_plugins: |
+            @semantic-release/changelog
+            @semantic-release/git
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  artefacts:
+    name: Artefacts et images
+    needs: version
+    if: needs.version.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/microcrm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.version.outputs.version }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Build JAR
+        working-directory: back
+        run: ./gradlew bootJar
+
+      - name: Build Angular
+        working-directory: front
+        run: |
+          npm ci
+          npx ng build --optimization
+
+      - name: Packaging
+        run: |
+          cp back/build/libs/microcrm-*-SNAPSHOT.jar "microcrm-back-${VERSION}.jar"
+          tar -czf "microcrm-front-${VERSION}.tar.gz" -C front/dist/microcrm/browser .
+
+      - name: Joindre les artefacts à la release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v${VERSION}" \
+            "microcrm-back-${VERSION}.jar" \
+            "microcrm-front-${VERSION}.tar.gz" --clobber
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build et push des images
+        run: |
+          for c in back front; do
+            docker build -t "${IMAGE_PREFIX}-${c}:${VERSION}" ./${c}
+            docker push "${IMAGE_PREFIX}-${c}:${VERSION}"
+            if [[ "${VERSION}" != *-* ]]; then
+              docker tag  "${IMAGE_PREFIX}-${c}:${VERSION}" "${IMAGE_PREFIX}-${c}:latest"
+              docker push "${IMAGE_PREFIX}-${c}:latest"
+            fi
+          done
