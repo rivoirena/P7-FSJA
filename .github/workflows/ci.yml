@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  JAVA_VERSION: '17.0.21+1'
+  JAVA_VERSION: '17.0.21+9'
   NODE_VERSION: '26.15.1'
   SONAR_ORGANIZATION: rivoirena
   SONAR_PROJECT_KEY: rivoirena_P7-FSJA
