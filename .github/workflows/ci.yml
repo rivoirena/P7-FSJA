@@ -127,7 +127,7 @@ jobs:
         run: docker compose up -d --no-build --wait --wait-timeout 180
 
       - name: Smoke test back
-        run: curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+        run: curl -fs -o /dev/null http://localhost:8080/
 
       - name: Smoke test front
         run: curl -fsk "https://localhost:${FRONT_HTTPS_PORT}/" | grep -qi "<app-root"
