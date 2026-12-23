@@ -106,6 +106,9 @@ jobs:
     name: Images Docker - build et smoke test
     runs-on: ubuntu-latest
     needs: [back, front]
+    env:
+      FRONT_HTTP_PORT: 8081
+      FRONT_HTTPS_PORT: 8443
     steps:
       - uses: actions/checkout@v4
 
@@ -127,7 +130,7 @@ jobs:
         run: curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
 
       - name: Smoke test front
-        run: curl -fsk https://localhost/ | grep -qi "<app-root"
+        run: curl -fsk "https://localhost:${FRONT_HTTPS_PORT}/" | grep -qi "<app-root"
 
       - name: Logs en cas d'échec
         if: failure()
