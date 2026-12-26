@@ -117,6 +117,7 @@ jobs:
       - name: Build des images (avec cache)
         uses: docker/bake-action@v6
         with:
+          source: .
           files: docker-compose.yml
           load: true
           set: |
